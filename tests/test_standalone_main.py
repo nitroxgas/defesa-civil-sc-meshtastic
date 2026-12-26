@@ -96,7 +96,65 @@ def test_on_message_received_ignores_broadcast(app, caplog):
     app.handle_dm_alerts_request.assert_not_called()
 
 
-def test_on_message_received_logs_error_for_dm_without_trigger(app, caplog):
+@pytest.mark.parametrize("text", ["ALERTAS", "alertas", " ALERTAS "])
+def test_on_message_received_exact_match_triggers_response(app, text):
+    app.handle_dm_alerts_request = MagicMock()
+
+    packet = {
+        "from": 67890,
+        "to": 12345,
+        "decoded": {"portnum": "TEXT_MESSAGE_APP", "text": text},
+    }
+    app.on_message_received(packet, None)
+
+    app.handle_dm_alerts_request.assert_called_once()
+
+
+def test_on_message_received_exact_match_custom_trimmed_trigger_word(tmp_path):
+    config_file = _write_config(
+        tmp_path,
+        direct_message={
+            "enabled": True,
+            "trigger_word": "  clima  ",
+            "max_alerts_reply": 3,
+        },
+    )
+    with patch("logging.basicConfig"):
+        custom_app = DefesaCivilAlertasStandalone(str(config_file))
+    custom_app.mesh = MagicMock()
+    custom_app.mesh.get_my_info.return_value = {"my_node_num": 12345}
+    custom_app.handle_dm_alerts_request = MagicMock()
+
+    packet = {
+        "from": 67890,
+        "to": 12345,
+        "decoded": {"portnum": "TEXT_MESSAGE_APP", "text": " CLIMA "},
+    }
+    custom_app.on_message_received(packet, None)
+
+    custom_app.handle_dm_alerts_request.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["como funcionam os alertas?", "tem alertas hoje"],
+)
+def test_on_message_received_ignores_phrase_containing_trigger_word(app, caplog, text):
+    app.handle_dm_alerts_request = MagicMock()
+
+    packet = {
+        "from": 67890,
+        "to": 12345,
+        "decoded": {"portnum": "TEXT_MESSAGE_APP", "text": text},
+    }
+    with caplog.at_level("DEBUG"):
+        app.on_message_received(packet, None)
+
+    app.handle_dm_alerts_request.assert_not_called()
+    assert not any(r.levelname == "ERROR" for r in caplog.records)
+
+
+def test_on_message_received_logs_debug_for_dm_without_trigger(app, caplog):
     app.handle_dm_alerts_request = MagicMock()
 
     packet = {
@@ -104,10 +162,17 @@ def test_on_message_received_logs_error_for_dm_without_trigger(app, caplog):
         "to": 12345,
         "decoded": {"portnum": "TEXT_MESSAGE_APP", "text": "OLA"},
     }
-    app.on_message_received(packet, None)
+    with caplog.at_level("DEBUG"):
+        app.on_message_received(packet, None)
 
     app.handle_dm_alerts_request.assert_not_called()
-    assert "não contém comando 'ALERTAS'" in caplog.text
+    matching = [
+        r for r in caplog.records
+        if "não corresponde ao comando 'ALERTAS'" in r.getMessage()
+    ]
+    assert len(matching) == 1
+    assert matching[0].levelname == "DEBUG"
+    assert not any(r.levelname == "ERROR" for r in caplog.records)
 
 
 def test_on_message_received_logs_error_for_non_text_portnum(app, caplog):
