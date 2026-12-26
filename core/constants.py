@@ -1,7 +1,7 @@
 """Constantes compartilhadas entre integrações Defesa Civil SC."""
 
 # URLs
-FEED_URL = "https://www.defesacivil.sc.gov.br/categoria/alerta/feed/"
+FEED_URL = "https://defesacivil.sc.gov.br/categoria/alerta/feed/"
 
 # Limites de mensagem (Meshtastic LoRa)
 MAX_ALERT_MESSAGE_LEN = 180

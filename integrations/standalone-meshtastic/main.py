@@ -32,6 +32,8 @@ from core import (
     DEFAULT_INTERVAL_MINUTES,
 )
 
+from core.rss_parser import sort_by_pub_date
+
 # Imports de src/ (específicos do standalone) - DEPOIS de core estar disponível
 from config_manager import ConfigManager
 from state_manager import StateManager
@@ -56,9 +58,13 @@ class DefesaCivilAlertasStandalone:
         self._setup_logging()
         
         self.logger = logging.getLogger(__name__)
-        self.state_manager = StateManager(self.config.get("state.file"))
+        self.state_manager = StateManager(
+            self.config.get("state.file"),
+            max_history=self.config.get("state.max_history", MAX_HISTORY),
+        )
         self.rss_parser = RSSParser(
             timeout_seconds=self.config.get("feed.timeout_seconds", 30),
+            custom_url=self.config.get("feed.url") or None,
             interval_minutes=self.config.get("feed.interval_minutes") or None
         )
         self.formatter = MessageFormatter()
@@ -464,6 +470,61 @@ class DefesaCivilAlertasStandalone:
             # Atualizar intervalo
             self.state_manager.set_update_interval(period, frequency, interval_minutes)
             
+            state = self.state_manager.state
+            if (
+                not state.sent_guids
+                and not state.ignored_guids
+                and self.config.get("state.seed_on_first_run", True)
+            ):
+                self.next_check_time = time.time() + (interval_minutes * 60)
+                if not items:
+                    self.logger.warning(
+                        "Primeira execução: feed vazio; estado não inicializado. "
+                        "Nova tentativa na próxima verificação."
+                    )
+                    return
+
+                max_history = self.config.get("state.max_history", MAX_HISTORY)
+                for item in sort_by_pub_date(
+                    items, lambda item: item.get("pub_date"), newest_first=True
+                ):
+                    guid = item.get("guid")
+                    if not guid:
+                        self.logger.warning(
+                            f"Alerta sem GUID ignorado: {item.get('title', '')[:60]}..."
+                        )
+                        continue
+                    if self.state_manager.is_guid_processed(guid):
+                        continue
+                    if self.region_filter.should_send(item):
+                        self.state_manager.add_sent_guid(guid)
+                        self.state_manager.add_alert(item, max_history)
+                    else:
+                        self.state_manager.add_ignored_guid(guid)
+
+                if not state.sent_guids and not state.ignored_guids:
+                    self.logger.warning(
+                        "Primeira execução: feed sem alertas com GUID; "
+                        "estado não inicializado."
+                    )
+                    return
+
+                if self.state_manager.save():
+                    self.logger.info(
+                        f"Primeira execução: {len(state.sent_guids)} alerta(s) marcado(s) "
+                        f"como visto(s) e {len(state.ignored_guids)} ignorado(s) pelo "
+                        "filtro regional; nenhum alerta enviado ao canal."
+                    )
+                else:
+                    self.logger.error(
+                        "Primeira execução: falha ao salvar estado inicial; "
+                        "nenhum alerta enviado ao canal."
+                    )
+                    state.sent_guids = []
+                    state.ignored_guids = []
+                    state.alerts = []
+                return
+
             channel_config = self.config.get_channel_config()
             channel_name = channel_config.get("name")
             channel_number = channel_config.get("number", 0)
@@ -491,7 +552,10 @@ class DefesaCivilAlertasStandalone:
                         return
                     time.sleep(0.5)
 
-            for item in items:
+            chronological_items = sort_by_pub_date(
+                items, lambda item: item.get("pub_date"), newest_first=False
+            )
+            for item in chronological_items:
                 if not self.running:
                     self.logger.debug("Verificação de feed abortada: shutdown solicitado")
                     break

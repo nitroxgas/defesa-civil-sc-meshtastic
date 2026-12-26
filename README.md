@@ -27,7 +27,7 @@ Disponíveis duas versões:
 
 Feed RSS:
 ```text
-https://www.defesacivil.sc.gov.br/categoria/alerta/feed/
+https://defesacivil.sc.gov.br/categoria/alerta/feed/
 ```
 
 Campos utilizados:

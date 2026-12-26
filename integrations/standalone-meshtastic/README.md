@@ -167,7 +167,7 @@ channel:
   number: 0                # índice do canal
 
 feed:
-  url: "https://www.defesacivil.sc.gov.br/categoria/alerta/feed/"
+  url: "https://defesacivil.sc.gov.br/categoria/alerta/feed/"
   timeout_seconds: 30
   # Intervalo fixo em minutos. Se 0 ou omitido, usa 1/4 do período do feed
   # (hourly -> 15 min, daily -> 360 min). Limite mínimo: 15 min.

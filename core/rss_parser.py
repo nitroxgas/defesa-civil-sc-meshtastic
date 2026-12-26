@@ -6,7 +6,8 @@ Responsável por fazer download, parsing e normalização de alertas.
 import xml.etree.ElementTree as ET
 import urllib.request
 from typing import List, Dict, Tuple, Optional, Set
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 
 from .constants import (
     FEED_URL,
@@ -15,6 +16,35 @@ from .constants import (
     MIN_INTERVAL_MINUTES,
     MAX_INTERVAL_MINUTES,
 )
+
+
+def parse_pub_date(pub_date: str) -> Optional[datetime]:
+    """Converte pubDate RFC 2822 para datetime UTC; retorna None se inválida."""
+    if not pub_date or not isinstance(pub_date, str):
+        return None
+    try:
+        parsed = parsedate_to_datetime(pub_date)
+        if parsed is None:
+            return None
+        if parsed.tzinfo is None:
+            return parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError, OverflowError, AttributeError, IndexError):
+        return None
+
+
+def sort_by_pub_date(items: List, get_date, newest_first: bool = True) -> List:
+    """Ordena de forma estável por data, mantendo datas inválidas no final."""
+    valid = []
+    invalid = []
+    for item in items:
+        parsed = parse_pub_date(get_date(item))
+        if parsed is None:
+            invalid.append(item)
+        else:
+            valid.append((parsed, item))
+    valid.sort(key=lambda pair: pair[0], reverse=newest_first)
+    return [item for _, item in valid] + invalid
 
 
 class RSSParser:
@@ -170,7 +200,9 @@ class RSSParser:
             }
             
             items.append(alert)
-        
+
+        items = sort_by_pub_date(items, lambda item: item.get("pub_date"), newest_first=True)
+
         self.last_items = items
         self.last_new_items = [
             item for item in items

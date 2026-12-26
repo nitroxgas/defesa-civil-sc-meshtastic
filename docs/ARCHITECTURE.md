@@ -49,7 +49,7 @@ Todas as constantes do projeto em um único lugar.
 
 ```python
 # URLs e Feeds
-FEED_URL = "https://www.defesacivil.sc.gov.br/categoria/alerta/feed/"
+FEED_URL = "https://defesacivil.sc.gov.br/categoria/alerta/feed/"
 
 # Limites de mensagem Meshtastic
 MAX_ALERT_MESSAGE_LEN = 180    # Compactação de conteúdo

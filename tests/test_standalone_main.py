@@ -29,7 +29,7 @@ def _write_config(tmp_path: Path, **overrides) -> Path:
     config = {
         "meshtastic": {"connection_type": "tcp", "tcp_host": "127.0.0.1"},
         "channel": {"name": "Alertas-SC", "number": 0},
-        "feed": {"url": "https://www.defesacivil.sc.gov.br/categoria/alerta/feed/"},
+        "feed": {"url": "https://defesacivil.sc.gov.br/categoria/alerta/feed/"},
         "state": {"file": str(tmp_path / "state.json"), "max_history": 10},
         "direct_message": {
             "enabled": True,
@@ -231,6 +231,7 @@ def test_send_alert_uses_interface_sendAlert_for_direct_message():
 
 def test_check_feed_respects_region_filter(app, caplog):
     """Verifica que check_feed ignora alertas fora das regiões configuradas."""
+    app.state_manager.state.sent_guids = ["seed"]
     app.running = True
     app.region_filter = RegionFilter(
         {
@@ -280,6 +281,7 @@ def test_check_feed_respects_region_filter(app, caplog):
 
 def test_check_feed_marks_only_first_message_as_alert(app, caplog):
     """Verifica que, em lote com vários alertas, apenas a primeira mensagem usa send_alert."""
+    app.state_manager.state.sent_guids = ["seed"]
     app.running = True
     app.region_filter = RegionFilter({"enabled": False})
     app.rss_parser.parse_and_fetch = MagicMock(

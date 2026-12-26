@@ -3,6 +3,7 @@ Gerenciador de configuração da aplicação.
 Carrega e valida arquivo YAML de configuração.
 """
 
+import copy
 import yaml
 import os
 from pathlib import Path
@@ -19,7 +20,7 @@ class ConfigManager:
             "tcp_host": None,
             "tcp_port": 4403,
             "host": None,
-            "port": 4403
+            "port": None
         },
         "channel": {
             "name": "Alertas-SC",
@@ -32,13 +33,14 @@ class ConfigManager:
             "municipios": []
         },
         "feed": {
-            "url": "https://www.defesacivil.sc.gov.br/categoria/alerta/feed/",
+            "url": "https://defesacivil.sc.gov.br/categoria/alerta/feed/",
             "interval_minutes": None,
             "timeout_seconds": 30
         },
         "state": {
             "file": "./state.json",
-            "max_history": 10
+            "max_history": 10,
+            "seed_on_first_run": True
         },
         "direct_message": {
             "enabled": True,
@@ -64,7 +66,8 @@ class ConfigManager:
                         Se None, tenta encontrar 'config.yaml' no diretório atual.
         """
         self.config_file = config_file or "config.yaml"
-        self.config = self.DEFAULT_CONFIG.copy()
+        self.config = copy.deepcopy(self.DEFAULT_CONFIG)
+        self._tcp_port_explicit = False
         self.load()
     
     def load(self) -> None:
@@ -80,6 +83,10 @@ class ConfigManager:
             
             # Deep merge com configuração padrão
             self._deep_merge(self.config, loaded_config)
+
+            loaded_mesh = loaded_config.get("meshtastic")
+            if isinstance(loaded_mesh, dict) and "tcp_port" in loaded_mesh:
+                self._tcp_port_explicit = loaded_mesh["tcp_port"] is not None
             
             # Normalizar configuração TCP (converter host/port para tcp_host/tcp_port)
             self._normalize_tcp_config()
@@ -180,8 +187,11 @@ class ConfigManager:
         if mesh_config.get("host") is not None:
             mesh_config["tcp_host"] = mesh_config["host"]
         
-        if mesh_config.get("port") is not None:
+        if mesh_config.get("port") is not None and not self._tcp_port_explicit:
             mesh_config["tcp_port"] = mesh_config["port"]
+
+        if mesh_config.get("tcp_port") is None:
+            mesh_config["tcp_port"] = 4403
     
     def validate(self) -> bool:
         """

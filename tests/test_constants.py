@@ -6,8 +6,7 @@ from core import constants
 
 def test_feed_url():
     """Verifica se FEED_URL está configurado."""
-    assert constants.FEED_URL
-    assert "defesacivil.sc.gov.br" in constants.FEED_URL
+    assert constants.FEED_URL == "https://defesacivil.sc.gov.br/categoria/alerta/feed/"
 
 
 def test_message_lengths():

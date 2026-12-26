@@ -79,7 +79,7 @@ channel:
   name: "Alertas-SC"
   number: 6
 feed:
-  url: "https://www.defesacivil.sc.gov.br/categoria/alerta/feed/"
+  url: "https://defesacivil.sc.gov.br/categoria/alerta/feed/"
 # ... rest of config
 ```
 

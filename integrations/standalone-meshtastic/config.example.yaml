@@ -19,6 +19,16 @@ meshtastic:
   # Opção 2: Usando host e port (também funciona)
   # host: "192.168.1.100"
   # port: 4403
+  #
+  # Opção 3: Virtual Node TCP do MeshMonitor (recomendado para LXC)
+  # Para usar, remova ou comente o "connection_type: serial" acima e
+  # descomente as três linhas abaixo. Ajuste o host e a porta conforme
+  # configurado no Virtual Node do MeshMonitor.
+  # O rádio físico aceita apenas 1 cliente TCP na porta 4403; use o
+  # Virtual Node para permitir que vários serviços compartilhem o rádio.
+  # connection_type: tcp
+  # tcp_host: "127.0.0.1"
+  # tcp_port: 4404
 
 # Configuração do canal Meshtastic
 channel:
@@ -47,7 +57,7 @@ region_filter:
 # Configuração do feed RSS
 feed:
   # URL do feed
-  url: "https://www.defesacivil.sc.gov.br/categoria/alerta/feed/"
+  url: "https://defesacivil.sc.gov.br/categoria/alerta/feed/"
   # Intervalo fixo de polling em minutos. Se 0 ou omitido, usa 1/4 do período
   # informado pelo feed (ex: hourly -> 15 min, daily -> 360 min).
   interval_minutes: 0
@@ -60,6 +70,9 @@ state:
   file: "./state.json"
   # Número máximo de alertas a armazenar
   max_history: 10
+  # Na primeira execução (estado vazio), registra os alertas atuais sem
+  # enviá-los ao canal. Use false para enviar os alertas já na primeira execução.
+  seed_on_first_run: true
 
 # Resposta a mensagens diretas (DM)
 direct_message:

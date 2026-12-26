@@ -16,12 +16,13 @@ PROJECT_ROOT = Path(__file__).parent.parent.parent.parent  # standalone-meshtast
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 from core import State, Alert
+from core.rss_parser import sort_by_pub_date
 
 
 class StateManager:
     """Gerencia persistência de estado em JSON usando a dataclass State."""
     
-    def __init__(self, file_path: str):
+    def __init__(self, file_path: str, max_history: Optional[int] = None):
         """
         Inicializa o gerenciador de estado.
         
@@ -29,7 +30,23 @@ class StateManager:
             file_path: Caminho do arquivo JSON para persistir estado
         """
         self.file_path = Path(file_path)
+        self.max_history = max_history
         self.state = self._load()
+        self._normalize_alerts()
+
+    def _normalize_alerts(self) -> None:
+        """Ordena o histórico do mais recente para o mais antigo, sem GUIDs duplicados."""
+        seen = set()
+        unique = []
+        for alert in self.state.alerts:
+            if alert.guid in seen:
+                continue
+            seen.add(alert.guid)
+            unique.append(alert)
+        unique = sort_by_pub_date(unique, lambda alert: alert.pub_date, newest_first=True)
+        if self.max_history is not None:
+            unique = unique[:self.max_history]
+        self.state.alerts = unique
     
     def _load(self) -> State:
         """Carrega estado do arquivo JSON ou retorna estado vazio."""
@@ -106,9 +123,9 @@ class StateManager:
             max_history: Número máximo de alertas a armazenar
         """
         alert_obj = Alert.from_dict(alert)
+        self.max_history = max_history
         self.state.alerts.insert(0, alert_obj)
-        # Manter apenas os últimos N alertas
-        self.state.alerts = self.state.alerts[:max_history]
+        self._normalize_alerts()
     
     def get_alerts(self, limit: Optional[int] = None) -> List[Dict]:
         """
@@ -120,6 +137,7 @@ class StateManager:
         Returns:
             Lista de alertas como dicionários
         """
+        self._normalize_alerts()
         alerts = [a.to_dict() for a in self.state.alerts]
         if limit:
             return alerts[:limit]

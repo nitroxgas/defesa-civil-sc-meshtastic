@@ -1,0 +1,20 @@
+[Unit]
+Description=Defesa Civil SC - Alertas Meshtastic Standalone
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=defesacivil
+WorkingDirectory=/opt/defesa-civil-sc-meshtastic/integrations/standalone-meshtastic
+ExecStart=/opt/defesa-civil-sc-meshtastic/integrations/standalone-meshtastic/venv/bin/python main.py config.yaml
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/defesa-civil-sc-meshtastic/integrations/standalone-meshtastic
+
+[Install]
+WantedBy=multi-user.target
