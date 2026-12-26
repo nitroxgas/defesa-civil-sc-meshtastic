@@ -299,7 +299,7 @@ class DefesaCivilAlertasStandalone:
                 )
                 return
             
-            if trigger_word in message_text.strip().upper():
+            if message_text.strip().upper() == str(trigger_word).strip().upper():
                 self.logger.info(
                     f"Comando '{trigger_word}' recebido de {from_id}"
                 )
@@ -310,8 +310,8 @@ class DefesaCivilAlertasStandalone:
                     daemon=True
                 ).start()
             else:
-                self.logger.error(
-                    f"Mensagem direta de {from_id} não contém comando "
+                self.logger.debug(
+                    f"Mensagem direta de {from_id} não corresponde ao comando "
                     f"'{trigger_word}': '{message_text}'"
                 )
         
